@@ -1,4 +1,4 @@
-# Drift Survivor
+# Drift Blaster
 
 A browser arcade game: pilot a ship with inertia through a wraparound arena of rocks, chasers and gunners. Pick an upgrade every 30 seconds, fire a charged lance beam, and manage your fuel.
 

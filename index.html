@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Drift Survivor</title>
-<meta name="claude:search" content="Drift Survivor is a browser arcade game prototype. You fly a ship with inertia around a wraparound arena, shooting rocks, chasers and gunners with automatic or manual guns and a chargeable lance beam. Thrust burns fuel, refilled at a depot or from fuel cells. Scrap earned in play buys permanent hangar upgrades. A Flight School of five no-enemy missions teaches Newton's laws of motion at middle school level. Every 30 seconds is a level with an upgrade choice and a checkpoint to continue from. It has a dark neon vector look, like an 80s asteroid shooter mixed with a modern survivor roguelite.">
+<title>Drift Blaster</title>
+<meta name="claude:search" content="Drift Blaster is a browser arcade game prototype. You fly a ship with inertia around a wraparound arena, shooting rocks, chasers and gunners with automatic or manual guns and a chargeable lance beam. Thrust burns fuel, refilled at a depot or from fuel cells. Scrap earned in play buys permanent hangar upgrades. A Flight School of five no-enemy missions teaches Newton's laws of motion at middle school level. Every 30 seconds is a level with an upgrade choice and a checkpoint to continue from. It has a dark neon vector look, like an 80s asteroid shooter mixed with a modern survivor roguelite.">
 <style>
 :root{--bg:#070b14;--ink:#e6f1ff;--dim:#8aa0bd;--cyan:#5ee6ff;--mag:#ff5ec8;--amb:#ffc857;--panel:rgba(12,20,36,.92);--line:#24344f}
 *{box-sizing:border-box}
@@ -18,12 +18,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 <style>
 #game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
 </style>
-<canvas id="game" aria-label="Drift Survivor game area"></canvas>
+<canvas id="game" aria-label="Drift Blaster game area"></canvas>
 
 <style>
 .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(4,7,14,.55)}
 .overlay.show{display:flex}
-.card{width:min(560px,100%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px;text-align:center}
+.card{width:min(560px,100%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px;text-align:center;max-height:calc(100vh - 32px);overflow:auto}
 .card h1{margin:0 0 6px;font-size:34px;letter-spacing:4px;color:var(--cyan)}
 .card h2{margin:0 0 12px;font-size:20px;letter-spacing:2px;color:var(--cyan)}
 .card p{margin:8px 0;color:var(--dim);line-height:1.5;font-size:14px}
@@ -31,7 +31,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .keys b{color:var(--ink);font-weight:600}
 .go{margin-top:10px;padding:12px 28px;background:transparent;border:1px solid var(--cyan);border-radius:6px;color:var(--cyan);font-size:16px;letter-spacing:2px}
 .go:hover,.go:focus-visible{background:var(--cyan);color:var(--bg);outline:none}
-.go.alt{font-size:13px;padding:9px 18px;border-color:var(--amb);color:var(--amb)}
+.go.big{font-size:22px;padding:16px 56px;letter-spacing:4px;margin:10px 0 6px}
+.go.alt{font-size:13px;padding:9px 14px;margin-top:6px;border-color:var(--amb);color:var(--amb)}
 .go.alt:hover,.go.alt:focus-visible{background:var(--amb);color:var(--bg)}
 .go.quiet{font-size:12px;padding:8px 16px;border-color:var(--line);color:var(--dim)}
 .hrow{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;text-align:left;padding:10px 0;border-top:1px solid var(--line)}
@@ -53,25 +54,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 </style>
 <div class="overlay show" id="menu">
   <div class="card">
-    <h1>DRIFT SURVIVOR</h1>
-    <p>Your ship keeps its momentum. Stay alive, time your lance, and pick an upgrade every 30 seconds. Each upgrade starts a new level, and if you lose you can continue from the level you reached.</p>
-    <div class="keys">
-      <b>Mouse</b><span>Move to aim, hold left button to thrust</span>
-      <b>Keyboard</b><span>Left/Right or A/D to turn, Up or W to thrust</span>
-      <b>Touch</b><span>Press and hold where you want to go</span>
-      <b>Fuel</b><span>Thrusting burns fuel. Dock at the green depot or grab fuel cells dropped by enemies</span>
-      <b>Lance</b><span id="lanceKeys">F, Shift or Space fires the beam when charged</span>
-      <b id="fireKeyLabel">Guns</b><span id="fireKeys">Fire on their own</span>
-      <b>P</b><span>Pause</span>
-      <b>M</b><span>Sound on/off</span>
-    </div>
+    <h1>DRIFT BLASTER</h1>
+    <p>Drift, blast, refuel, survive.</p>
+    <button class="go big" id="startBtn">PLAY</button>
+    <p><button class="go alt" id="hangarBtn">HANGAR</button> <button class="go alt" id="schoolBtn" style="border-color:#6dffa8;color:#6dffa8">FLIGHT SCHOOL</button> <button class="go alt" id="helpBtn" style="border-color:var(--line);color:var(--dim)">CONTROLS</button></p>
     <div class="seg" role="group" aria-label="Fire mode">
       <button type="button" id="modeAuto" aria-pressed="true">AUTO FIRE</button>
       <button type="button" id="modeManual" aria-pressed="false">MANUAL FIRE</button>
     </div>
     <p id="modeNote"></p>
-    <button class="go" id="startBtn">START</button>
-    <p><button class="go alt" id="hangarBtn">HANGAR</button> <button class="go alt" id="schoolBtn" style="border-color:#6dffa8;color:#6dffa8">FLIGHT SCHOOL</button></p>
     <p id="bestLine"></p>
   </div>
 </div>
@@ -85,6 +76,24 @@ button{font:inherit;color:inherit;cursor:pointer}
 .choice .d{display:block;color:var(--dim);font-size:12px;line-height:1.4}
 @media (max-width:520px){.choices{grid-template-columns:1fr}.choice{min-height:0}}
 </style>
+<div class="overlay" id="help">
+  <div class="card">
+    <h2>CONTROLS</h2>
+    <div class="keys">
+      <b>Mouse</b><span>Move to aim, hold left button to thrust</span>
+      <b>Keyboard</b><span>Left/Right or A/D to turn, Up or W to thrust</span>
+      <b>Touch</b><span>Press and hold where you want to go</span>
+      <b>Fuel</b><span>Thrusting burns fuel. Dock at the green depot or grab fuel cells dropped by enemies</span>
+      <b>Lance</b><span id="lanceKeys">F, Shift or Space fires the beam when charged</span>
+      <b id="fireKeyLabel">Guns</b><span id="fireKeys">Fire on their own</span>
+      <b>Levels</b><span>Pick an upgrade every 30 seconds. If you lose, continue from the level you reached</span>
+      <b>P</b><span>Pause</span>
+      <b>M</b><span>Sound on/off</span>
+    </div>
+    <button class="go" id="helpBack">BACK</button>
+  </div>
+</div>
+
 <div class="overlay" id="hangar">
   <div class="card">
     <h2>HANGAR</h2>
@@ -308,7 +317,7 @@ function makeStars() {
 }
 
 function reset() {
-  S.mission = null; S.lv = { coast: 0, lance: 0, fuel: 0 };
+  S.mission = null; S.lv = { coast: 0, lance: 0, fuel: 0 }; S.tut = null;
   ship = newShip();
   applyHangar(ship);
   S.runScrap = 0; S.attemptScrap = 0;
@@ -347,7 +356,7 @@ function setMode(m) {
   S.mode = m;
   show('menu', m === 'menu'); show('upgrade', m === 'upgrade');
   show('pause', m === 'pause'); show('over', m === 'over'); show('hangar', m === 'hangar');
-  show('school', m === 'school'); show('mdone', m === 'mdone');
+  show('school', m === 'school'); show('mdone', m === 'mdone'); show('help', m === 'help');
   $('missionBar').classList.toggle('on', !!S.mission && (m === 'play' || m === 'pause'));
   if (m === 'menu') updateMenuLine();
   $('tLance').classList.toggle('on', touchSeen && m === 'play');
@@ -373,6 +382,7 @@ function start() {
   if (ac && ac.state === 'suspended') { try { ac.resume(); } catch (e) {} }
   reset();
   META.games++; saveMeta();
+  S.tut = META.games <= 3 ? { step: 0, thrust: 0, t: 0, fired: false } : null;
   setMode('play');
   beep(440, 0.12, 'triangle', 0.05, 440);
   if (META.up.head) offerUpgrades();
@@ -611,6 +621,7 @@ function fire() {
     bullets.push({ x: ship.x + Math.cos(a) * 12, y: ship.y + Math.sin(a) * 12,
       vx: Math.cos(a) * 560 + ship.vx * 0.5, vy: Math.sin(a) * 560 + ship.vy * 0.5, life: 0.85, pierce: ship.pierce, hit: null });
   }
+  if (S.tut) S.tut.fired = true;
   beep(880, 0.05, 'square', 0.012, -400);
 }
 
@@ -919,6 +930,11 @@ function update(dt) {
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.98; p.vy *= 0.98; p.life -= dt; }
   parts = parts.filter(p => p.life > 0);
 
+  if (S.tut && !S.mission) {
+    const tu = S.tut;
+    if (tu.step === 0) { if (s.thrusting) tu.thrust += dt; if (tu.thrust >= 0.6) { tu.step = 1; tu.t = 0; } }
+    else { tu.t += dt; if (S.manual ? tu.fired : tu.t > 4) S.tut = null; }
+  }
   if (S.mission) updateMission(dt);
   else { spawnWave(dt); if (S.t >= S.nextUp) offerUpgrades(); }
 }
@@ -1108,6 +1124,21 @@ function drawHud() {
   ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   ctx.fillText('LEVEL ' + levelAt(S.t) + '   NEXT UPGRADE', W / 2, by + 11);
   }
+  if (S.tut && !S.mission && S.mode === 'play') {
+    const tu = S.tut, pulse = reduceMotion ? 1 : 0.65 + 0.35 * Math.sin(performance.now() / 200);
+    let l1, l2 = '';
+    if (tu.step === 0) {
+      if (touchSeen) l1 = 'PRESS AND HOLD WHERE YOU WANT TO FLY';
+      else { l1 = 'AIM WITH THE MOUSE.  HOLD THE LEFT BUTTON TO THRUST.'; l2 = 'or use the arrow keys / W A D'; }
+    } else if (S.manual) l1 = touchSeen ? 'HOLD THE FIRE BUTTON TO SHOOT' : 'HOLD SPACE OR THE RIGHT MOUSE BUTTON TO SHOOT';
+    else l1 = 'YOUR GUNS FIRE ON THEIR OWN.  KEEP MOVING!';
+    ctx.textAlign = 'center';
+    ctx.font = '600 16px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.fillStyle = 'rgba(94,230,255,' + pulse + ')';
+    ctx.fillText(l1, W / 2, H * 0.66);
+    ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    if (l2) { ctx.fillStyle = '#8aa0bd'; ctx.fillText(l2, W / 2, H * 0.66 + 24); }
+  }
   const lw = Math.min(180, W * 0.3), lx = (W - lw) / 2, ly = H - 26;
   const lk = 1 - s.lanceT / s.lanceCd, ready = s.lanceT <= 0;
   ctx.fillStyle = '#16233a'; ctx.fillRect(lx, ly, lw, 6);
@@ -1138,7 +1169,7 @@ function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000 || 0);
   last = now;
   if (S.mode === 'play') update(dt);
-  else if (S.mode === 'over' || S.mode === 'menu' || S.mode === 'hangar' || S.mode === 'school') {
+  else if (S.mode === 'over' || S.mode === 'menu' || S.mode === 'hangar' || S.mode === 'school' || S.mode === 'help') {
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
     parts = parts.filter(p => p.life > 0);
     for (const f of foes) { f.x += f.vx * dt; f.y += f.vy * dt; if (f.kind === 'rock') f.rot += f.spin * dt; wrap(f, f.r); }
@@ -1157,7 +1188,7 @@ window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyM') muted = !muted;
-  if (e.code === 'KeyP' || e.code === 'Escape') { if (S.mode === 'hangar' || S.mode === 'school') setMode('menu'); else if (S.mode === 'mdone') openSchool(); else togglePause(); }
+  if (e.code === 'KeyP' || e.code === 'Escape') { if (S.mode === 'hangar' || S.mode === 'school' || S.mode === 'help') setMode('menu'); else if (S.mode === 'mdone') openSchool(); else togglePause(); }
   if (S.mode === 'play' && (e.code === 'KeyF' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || (e.code === 'Space' && !S.manual))) wantLance = true;
   if (S.mode === 'upgrade') {
     if (e.code === 'Digit1' || e.code === 'Numpad1') pickUpgrade(0);
@@ -1191,6 +1222,8 @@ $('restartBtn').addEventListener('click', start);
 $('menuBtn').addEventListener('click', () => setMode('menu'));
 $('hangarBtn').addEventListener('click', openHangar);
 $('schoolBtn').addEventListener('click', openSchool);
+$('helpBtn').addEventListener('click', () => setMode('help'));
+$('helpBack').addEventListener('click', () => setMode('menu'));
 $('schoolBack').addEventListener('click', () => setMode('menu'));
 $('mdoneSchool').addEventListener('click', openSchool);
 $('mdoneMain').addEventListener('click', () => { const n = S.mission ? S.mission.next : -1; if (n >= 0) startMission(n); else openSchool(); });
