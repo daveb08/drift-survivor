@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drift Survivor</title>
-<meta name="claude:search" content="Drift Survivor is a browser arcade game prototype. You fly a ship with inertia around a wraparound arena, shooting rocks, chasers and gunners with automatic or manual guns and a chargeable lance beam. Thrust burns fuel, refilled at a depot or from fuel cells. Every 30 seconds is a level with an upgrade choice and a checkpoint to continue from. It has a dark neon vector look, like an 80s asteroid shooter mixed with a modern survivor roguelite.">
+<meta name="claude:search" content="Drift Survivor is a browser arcade game prototype. You fly a ship with inertia around a wraparound arena, shooting rocks, chasers and gunners with automatic or manual guns and a chargeable lance beam. Thrust burns fuel, refilled at a depot or from fuel cells. Scrap earned in play buys permanent hangar upgrades. A Flight School of five no-enemy missions teaches Newton's laws of motion at middle school level. Every 30 seconds is a level with an upgrade choice and a checkpoint to continue from. It has a dark neon vector look, like an 80s asteroid shooter mixed with a modern survivor roguelite.">
 <style>
 :root{--bg:#070b14;--ink:#e6f1ff;--dim:#8aa0bd;--cyan:#5ee6ff;--mag:#ff5ec8;--amb:#ffc857;--panel:rgba(12,20,36,.92);--line:#24344f}
 *{box-sizing:border-box}
@@ -31,6 +31,17 @@ button{font:inherit;color:inherit;cursor:pointer}
 .keys b{color:var(--ink);font-weight:600}
 .go{margin-top:10px;padding:12px 28px;background:transparent;border:1px solid var(--cyan);border-radius:6px;color:var(--cyan);font-size:16px;letter-spacing:2px}
 .go:hover,.go:focus-visible{background:var(--cyan);color:var(--bg);outline:none}
+.go.alt{font-size:13px;padding:9px 18px;border-color:var(--amb);color:var(--amb)}
+.go.alt:hover,.go.alt:focus-visible{background:var(--amb);color:var(--bg)}
+.go.quiet{font-size:12px;padding:8px 16px;border-color:var(--line);color:var(--dim)}
+.hrow{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;text-align:left;padding:10px 0;border-top:1px solid var(--line)}
+.hrow .hn{font-size:15px}
+.hrow .hd{grid-column:1;color:var(--dim);font-size:12px}
+.hrow .hp{color:var(--amb);font-size:12px;letter-spacing:2px}
+.hrow button{grid-row:1 / span 2;grid-column:2;background:transparent;border:1px solid var(--amb);border-radius:6px;color:var(--amb);padding:8px 12px;font-size:12px;min-width:104px}
+.hrow button:hover:not(:disabled),.hrow button:focus-visible{background:var(--amb);color:var(--bg);outline:none}
+.hrow button:disabled{border-color:var(--line);color:var(--dim);cursor:default}
+#hangar .card{max-height:calc(100vh - 32px);overflow:auto}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:4px}
 .seg button{background:transparent;border:0;padding:9px 16px;font-size:13px;letter-spacing:1px;color:var(--dim)}
 .seg button[aria-pressed="true"]{background:var(--amb);color:var(--bg)}
@@ -60,6 +71,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     </div>
     <p id="modeNote"></p>
     <button class="go" id="startBtn">START</button>
+    <p><button class="go alt" id="hangarBtn">HANGAR</button> <button class="go alt" id="schoolBtn" style="border-color:#6dffa8;color:#6dffa8">FLIGHT SCHOOL</button></p>
     <p id="bestLine"></p>
   </div>
 </div>
@@ -73,11 +85,52 @@ button{font:inherit;color:inherit;cursor:pointer}
 .choice .d{display:block;color:var(--dim);font-size:12px;line-height:1.4}
 @media (max-width:520px){.choices{grid-template-columns:1fr}.choice{min-height:0}}
 </style>
+<div class="overlay" id="hangar">
+  <div class="card">
+    <h2>HANGAR</h2>
+    <p>Scrap is salvaged from every enemy you destroy and every level you clear. Spend it here on permanent improvements that apply to every future game.</p>
+    <p id="hangarScrap" style="color:var(--amb);font-size:16px"></p>
+    <div id="hangarList"></div>
+    <p id="hangarStats"></p>
+    <button class="go" id="hangarBack">BACK</button>
+    <p><button class="go quiet" id="hangarReset">RESET ALL PROGRESS</button></p>
+  </div>
+</div>
+
+<div class="overlay" id="school">
+  <div class="card">
+    <h2>FLIGHT SCHOOL</h2>
+    <p>Five short missions with no enemies. Each one can only be passed by using a real law of motion. Missions use true space rules: nothing slows the ship down unless you do. Each first-time pass pays 60 scrap.</p>
+    <div id="schoolList"></div>
+    <button class="go" id="schoolBack">BACK</button>
+  </div>
+</div>
+
+<div class="overlay" id="mdone">
+  <div class="card">
+    <h2 id="mdoneTitle"></h2>
+    <p id="mdoneIdea" style="color:#6dffa8"></p>
+    <p id="mdoneText" style="color:var(--ink);font-size:15px"></p>
+    <p id="mdoneReward" style="color:var(--amb)"></p>
+    <button class="go" id="mdoneMain"></button>
+    <p><button class="go quiet" id="mdoneSchool">FLIGHT SCHOOL</button></p>
+  </div>
+</div>
+
+<style>
+#missionBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);width:min(620px,calc(100% - 180px));text-align:center;pointer-events:none;display:none;font-size:13px;line-height:1.4;color:var(--ink)}
+#missionBar.on{display:block}
+#missionBar b{display:block;color:#6dffa8;letter-spacing:1px;font-size:14px}
+#flightNote{color:#6dffa8;font-size:13px;margin-top:14px}
+</style>
+<div id="missionBar"><b id="missionName"></b><span id="missionGoal"></span></div>
+
 <div class="overlay" id="upgrade">
   <div class="card">
     <h2>CHOOSE AN UPGRADE</h2>
     <p>Click one, or press 1, 2 or 3.</p>
     <div class="choices" id="choices"></div>
+    <p id="flightNote"></p>
   </div>
 </div>
 
@@ -90,6 +143,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p>Press P or click to continue.</p>
     <p id="pauseHelp"></p>
     <button class="go" id="resumeBtn">RESUME</button>
+    <p><button class="go quiet" id="exitBtn">EXIT TO MENU</button></p>
   </div>
 </div>
 
@@ -98,9 +152,10 @@ button{font:inherit;color:inherit;cursor:pointer}
     <h2>SHIP LOST</h2>
     <p id="overStats"></p>
     <p id="overUps"></p>
+    <p id="overScrap" style="color:var(--amb)"></p>
     <button class="go" id="againBtn">PLAY AGAIN</button>
     <p><button class="go" id="restartBtn" hidden style="font-size:12px;padding:8px 16px;border-color:var(--line);color:var(--dim)">START OVER FROM LEVEL 1</button></p>
-    <p><button class="go" id="menuBtn" style="font-size:12px;padding:8px 16px;border-color:var(--line);color:var(--dim)">CHANGE FIRE MODE</button></p>
+    <p><button class="go" id="menuBtn" style="font-size:12px;padding:8px 16px;border-color:var(--line);color:var(--dim)">MENU AND HANGAR</button></p>
   </div>
 </div>
 
@@ -133,6 +188,36 @@ function saveBest(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch 
 const MODE_KEY = 'driftSurvivor.manualFire';
 function loadManual() { try { return localStorage.getItem(MODE_KEY) === '1'; } catch (e) { return false; } }
 function saveManual(v) { try { localStorage.setItem(MODE_KEY, v ? '1' : '0'); } catch (e) {} }
+
+// ---------- lasting progression (saved in this browser) ----------
+const META_KEY = 'driftSurvivor.meta';
+const HANGAR = [
+  { id: 'hull',   name: 'Reinforced hull',   desc: 'Start every game with 1 more hull.',            costs: [150, 400] },
+  { id: 'tank',   name: 'Long-range tank',   desc: 'Start every game with 15% more fuel capacity.', costs: [100, 250, 500] },
+  { id: 'lance',  name: 'Lance pre-charger', desc: 'The lance recharges 10% faster.',               costs: [120, 300, 600] },
+  { id: 'magnet', name: 'Salvage rig',       desc: 'Earn 20% more scrap.',                          costs: [200, 450, 900] },
+  { id: 'head',   name: 'Head start',        desc: 'Begin every game with a free upgrade pick.',    costs: [600] }
+];
+function blankMeta() { return { scrap: 0, up: {}, bestLevel: 1, kills: 0, games: 0, missions: {} }; }
+function loadMeta() {
+  const m = blankMeta();
+  try {
+    const d = JSON.parse(localStorage.getItem(META_KEY) || 'null');
+    if (d && typeof d === 'object') {
+      m.scrap = Math.max(0, Math.floor(Number(d.scrap) || 0));
+      m.bestLevel = Math.max(1, Math.floor(Number(d.bestLevel) || 1));
+      m.kills = Math.max(0, Math.floor(Number(d.kills) || 0));
+      m.games = Math.max(0, Math.floor(Number(d.games) || 0));
+      if (d.missions && typeof d.missions === 'object') for (const k of ['coast', 'stop', 'recoil', 'corner', 'budget']) if (d.missions[k]) m.missions[k] = true;
+      for (const h of HANGAR) m.up[h.id] = clamp(Math.floor(Number(d.up && d.up[h.id]) || 0), 0, h.costs.length);
+    }
+  } catch (e) {}
+  for (const h of HANGAR) if (!m.up[h.id]) m.up[h.id] = 0;
+  return m;
+}
+let META = loadMeta();
+function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {} }
+const scrapMult = () => 1 + 0.2 * META.up.magnet;
 
 // ---------- sound ----------
 let ac = null, muted = false;
@@ -179,7 +264,7 @@ const UPS = [
 ];
 
 // ---------- state ----------
-const S = { mode: 'menu', t: 0, score: 0, best: loadBest(), nextUp: 30, shake: 0, kills: 0, manual: loadManual() };
+const S = { mission: null, lv: { coast: 0, lance: 0, fuel: 0 }, mode: 'menu', t: 0, score: 0, best: loadBest(), nextUp: 30, shake: 0, kills: 0, manual: loadManual() };
 let ship, bullets = [], foes = [], shots = [], parts = [], wells = [], stars = [], beams = [];
 let wantLance = false, touchSeen = false, checkpoint = null;
 let cells = [], depot = null, depotT = 6;
@@ -204,6 +289,17 @@ function newShip() {
     up: Object.create(null)
   };
 }
+function applyHangar(s) {
+  s.maxHull += META.up.hull; s.hull = s.maxHull;
+  s.maxFuel *= 1 + 0.15 * META.up.tank; s.fuel = s.maxFuel;
+  s.lanceCd *= Math.pow(0.9, META.up.lance);
+}
+function bankScrap() {
+  const n = Math.floor(S.runScrap);
+  S.runScrap -= n; S.attemptScrap += n; META.scrap += n;
+  META.bestLevel = Math.max(META.bestLevel, levelAt(S.t));
+  saveMeta();
+}
 
 function makeStars() {
   stars = [];
@@ -212,7 +308,10 @@ function makeStars() {
 }
 
 function reset() {
+  S.mission = null; S.lv = { coast: 0, lance: 0, fuel: 0 };
   ship = newShip();
+  applyHangar(ship);
+  S.runScrap = 0; S.attemptScrap = 0;
   bullets = []; foes = []; shots = []; parts = []; wells = []; beams = []; cells = []; depot = null; depotT = 6;
   wantLance = false; ptr.fire = false; ptr.tfire = false;
   S.lanceUsed = false; S.cellTaken = false; S.depotUsed = false;
@@ -226,6 +325,7 @@ function reset() {
 function continueRun() {
   if (!checkpoint) { start(); return; }
   initAudio();
+  S.mission = null; S.lv = { coast: 0, lance: 0, fuel: 0 };
   const c = checkpoint;
   ship = JSON.parse(c.ship);
   ship.up = Object.assign(Object.create(null), c.up);
@@ -235,6 +335,7 @@ function continueRun() {
   bullets = []; foes = []; shots = []; parts = []; wells = []; beams = []; cells = []; depot = null; depotT = 6;
   wantLance = false; ptr.fire = false; ptr.tfire = false; ptr.down = false;
   S.t = c.t; S.score = c.score; S.kills = c.kills; S.nextUp = c.t + 30; S.shake = 0;
+  S.runScrap = 0; S.attemptScrap = 0;
   spawnT = 1;
   for (let i = 0; i < 4; i++) spawnFoe('rock');
   setMode('play');
@@ -245,7 +346,10 @@ function show(id, on) { $(id).classList.toggle('show', !!on); }
 function setMode(m) {
   S.mode = m;
   show('menu', m === 'menu'); show('upgrade', m === 'upgrade');
-  show('pause', m === 'pause'); show('over', m === 'over');
+  show('pause', m === 'pause'); show('over', m === 'over'); show('hangar', m === 'hangar');
+  show('school', m === 'school'); show('mdone', m === 'mdone');
+  $('missionBar').classList.toggle('on', !!S.mission && (m === 'play' || m === 'pause'));
+  if (m === 'menu') updateMenuLine();
   $('tLance').classList.toggle('on', touchSeen && m === 'play');
   $('tFire').classList.toggle('on', touchSeen && m === 'play' && S.manual);
 }
@@ -268,9 +372,165 @@ function start() {
   initAudio();
   if (ac && ac.state === 'suspended') { try { ac.resume(); } catch (e) {} }
   reset();
+  META.games++; saveMeta();
+  setMode('play');
+  beep(440, 0.12, 'triangle', 0.05, 440);
+  if (META.up.head) offerUpgrades();
+}
+
+// ---------- flight school ----------
+const MISSIONS = [
+  { id: 'coast', name: 'Mission 1: One push', idea: "Newton's first law", time: 30, strand: true,
+    goal: 'Reach the ring. You only have fuel for about one second of thrust.',
+    hint: 'Point at the ring, give one short push, then let go. The ship will keep going without any more fuel.',
+    lesson: "Nothing in space slowed your ship down, so one short push was enough to cross the whole arena. A moving object keeps moving in a straight line at the same speed unless a force acts on it. That is Newton's first law.",
+    setup(s) { s.x = W * 0.15; s.y = H * 0.5; s.a = 0; s.maxFuel = 8; s.fuel = 8; return [{ x: W * 0.82, y: H * 0.5 }]; } },
+  { id: 'stop', name: 'Mission 2: Full stop', idea: 'Forces change motion', time: 25,
+    goal: 'Your ship is already moving. Bring it to a complete stop.',
+    hint: 'Turn the ship to face backward, the opposite way from the green speed arrow, and thrust until the arrow shrinks to nothing.',
+    lesson: 'The ship would have drifted forever. To stop it you had to push the opposite way, for about as long as it would take to reach that speed from rest. A force is needed to change motion, whether that means speeding up or slowing down.',
+    setup(s) { s.x = W * 0.15; s.y = H * 0.5; s.a = 0; s.vx = 230; return []; },
+    check(m, s, dt) { m.still = Math.hypot(s.vx, s.vy) < 10 ? (m.still || 0) + dt : 0; return m.still >= 1; } },
+  { id: 'recoil', name: 'Mission 3: Recoil drive', idea: "Newton's third law", time: 45,
+    goal: 'The fuel tank is empty. Reach the ring using only the lance.',
+    hint: 'Firing the lance pushes the ship backward. Point the nose AWAY from the ring, then fire a few times.',
+    lesson: "The lance threw energy forward and the ship moved backward. Forces always come in pairs: when you push on something, it pushes back on you just as hard. That is Newton's third law, and it is exactly how a rocket engine works.",
+    setup(s) { s.x = W * 0.65; s.y = H * 0.5; s.a = 0; s.fuel = 0; s.lanceCd = 1.2; s.lanceT = 0; return [{ x: W * 0.22, y: H * 0.5 }]; } },
+  { id: 'corner', name: 'Mission 4: Turn the corner', idea: 'Velocity has a direction', time: 30, strand: true,
+    goal: 'You are drifting to the right. Reach the ring above you.',
+    hint: 'Thrusting straight up is not enough, because the ship keeps sliding right. Cancel the sideways motion first, or aim up and to the left.',
+    lesson: 'Pushing upward did not erase your sideways motion. The ship kept its old speed to the right while it gained new speed upward. Speed together with its direction is called velocity, and each direction has to be changed by its own push.',
+    setup(s) { s.x = W * 0.2; s.y = H * 0.75; s.a = 0; s.vx = 170; s.maxFuel = 9; s.fuel = 9; return [{ x: W * 0.3, y: H * 0.22 }]; } },
+  { id: 'budget', name: 'Mission 5: Fuel budget', idea: 'Coasting is free', time: 75, strand: true,
+    goal: 'Fly through all three rings on a very small tank.',
+    hint: 'Use short bursts and long coasts. Plan a path that needs the fewest changes of direction.',
+    lesson: 'Thrust is only needed to change your motion, never to keep it going. Short burns and long coasts cover the most distance on the least fuel. Real spacecraft travel this way: engines fire for minutes, then the craft coasts for months.',
+    setup(s) { s.x = W * 0.15; s.y = H * 0.75; s.a = 0; s.maxFuel = 13; s.fuel = 13; return [{ x: W * 0.5, y: H * 0.25 }, { x: W * 0.82, y: H * 0.7 }, { x: W * 0.5, y: H * 0.8 }]; } }
+];
+function startMission(i) {
+  const def = MISSIONS[i];
+  if (!def) return;
+  initAudio();
+  ship = newShip();
+  ship.inv = 0; ship.fireT = 1e9;
+  bullets = []; foes = []; shots = []; parts = []; wells = []; beams = []; cells = []; depot = null; depotT = 1e9;
+  wantLance = false; ptr.fire = false; ptr.tfire = false; ptr.down = false; ptr.aim = false;
+  S.t = 0; S.score = 0; S.kills = 0; S.shake = 0; S.runScrap = 0; S.attemptScrap = 0; S.nextUp = 1e9;
+  S.lanceUsed = def.id !== 'recoil'; S.cellTaken = true; S.depotUsed = true;
+  const rings = def.setup(ship).map(r => ({ x: r.x, y: r.y, r: 46, done: false }));
+  S.mission = { i, def, t: 0, rings, stuck: 0 };
+  $('missionName').textContent = def.name;
+  $('missionGoal').textContent = def.goal;
   setMode('play');
   beep(440, 0.12, 'triangle', 0.05, 440);
 }
+function updateMission(dt) {
+  const m = S.mission, s = ship;
+  m.t += dt;
+  for (const r of m.rings) {
+    if (!r.done && Math.hypot(s.x - r.x, s.y - r.y) < r.r) { r.done = true; burst(r.x, r.y, '#6dffa8', 18, 160); beep(660, 0.12, 'triangle', 0.05, 330); }
+  }
+  let win = m.rings.length > 0 && m.rings.every(r => r.done);
+  if (m.def.check) win = m.def.check(m, s, dt);
+  if (win) { finishMission(true); return; }
+  if (m.def.strand) { m.stuck = (s.fuel <= 0 && Math.hypot(s.vx, s.vy) < 6) ? m.stuck + dt : 0; }
+  if (m.t >= m.def.time || m.stuck > 1.5) finishMission(false);
+}
+function finishMission(win) {
+  const m = S.mission, def = m.def;
+  m.over = true; ptr.down = false;
+  let reward = '';
+  if (win) {
+    if (!META.missions[def.id]) { META.missions[def.id] = true; META.scrap += 60; reward = 'First pass: +60 scrap'; }
+    saveMeta();
+    beep(520, 0.3, 'triangle', 0.06, 520);
+  }
+  const hasNext = m.i + 1 < MISSIONS.length;
+  $('mdoneTitle').textContent = win ? 'MISSION COMPLETE' : 'NOT QUITE';
+  $('mdoneIdea').textContent = win ? 'The idea: ' + def.idea : def.name;
+  $('mdoneText').textContent = win ? def.lesson : 'Hint: ' + def.hint;
+  $('mdoneReward').textContent = reward;
+  $('mdoneMain').textContent = !win ? 'TRY AGAIN' : hasNext ? 'NEXT MISSION' : 'ALL MISSIONS DONE';
+  m.next = !win ? m.i : hasNext ? m.i + 1 : -1;
+  setMode('mdone');
+  $('mdoneMain').focus();
+}
+function openSchool() {
+  S.mission = null;
+  const box = $('schoolList');
+  box.textContent = '';
+  MISSIONS.forEach((def, i) => {
+    const done = !!META.missions[def.id];
+    const row = document.createElement('div'); row.className = 'hrow';
+    const n = document.createElement('span'); n.className = 'hn'; n.textContent = def.name + (done ? '  \u2713' : '');
+    const d = document.createElement('span'); d.className = 'hd'; d.textContent = def.idea;
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = done ? 'REPLAY' : 'START';
+    b.addEventListener('click', () => startMission(i));
+    row.append(n, d, b);
+    box.appendChild(row);
+  });
+  setMode('school');
+}
+
+// flight notes shown with each upgrade choice in the main game
+const GENERAL_NOTES = [
+  'Momentum is mass times velocity. A big rock is harder to stop than a small one moving at the same speed.',
+  'In this arcade mode the ship slowly loses speed so it is easier to control. Real space has no such drag. Flight School uses the real rules.',
+  'When a rock splits, the pieces fly apart in different directions, but together they carry the motion the big rock had.',
+  'Turning the ship does not change where it is going. Only thrust changes your path.'
+];
+function flightNote() {
+  const lv = S.lv, s = ship;
+  if (lv.coast >= 8) return 'You coasted for ' + Math.round(lv.coast) + ' seconds without thrust this level. An object in motion stays in motion (Newton\'s first law).';
+  if (lv.lance >= 2) return 'Each of your ' + lv.lance + ' lance shots nudged the ship backward. Push something one way and you get pushed the other way (Newton\'s third law).';
+  if (lv.fuel > s.maxFuel * 0.6) return 'You burned ' + Math.round(lv.fuel / s.maxFuel * 100) + '% of a tank this level. Thrust is only needed to change your motion. Once you are moving, coasting is free.';
+  return GENERAL_NOTES[(levelAt(S.t) + META.games) % GENERAL_NOTES.length];
+}
+
+// ---------- hangar ----------
+function updateMenuLine() {
+  const bits = [];
+  if (S.best) bits.push('Best score ' + S.best);
+  if (META.bestLevel > 1) bits.push('Highest level ' + META.bestLevel);
+  bits.push('Scrap ' + META.scrap);
+  $('bestLine').textContent = bits.join('  |  ');
+  $('hangarBtn').textContent = 'HANGAR  (' + META.scrap + ' SCRAP)';
+}
+let resetArmed = false;
+function renderHangar() {
+  $('hangarScrap').textContent = 'SCRAP: ' + META.scrap;
+  const box = $('hangarList');
+  box.textContent = '';
+  for (const h of HANGAR) {
+    const lvl = META.up[h.id], max = h.costs.length, cost = h.costs[lvl];
+    const row = document.createElement('div'); row.className = 'hrow';
+    const n = document.createElement('span'); n.className = 'hn';
+    n.textContent = h.name + '  ';
+    const pips = document.createElement('span'); pips.className = 'hp';
+    pips.textContent = '\u25A0'.repeat(lvl) + '\u25A1'.repeat(max - lvl);
+    n.appendChild(pips);
+    const d = document.createElement('span'); d.className = 'hd'; d.textContent = h.desc;
+    const b = document.createElement('button'); b.type = 'button';
+    if (lvl >= max) { b.textContent = 'MAXED'; b.disabled = true; }
+    else {
+      b.textContent = 'BUY  ' + cost;
+      b.disabled = META.scrap < cost;
+      b.setAttribute('aria-label', 'Buy ' + h.name + ' level ' + (lvl + 1) + ' for ' + cost + ' scrap');
+      b.addEventListener('click', () => {
+        if (META.up[h.id] !== lvl || META.scrap < cost) return;
+        META.scrap -= cost; META.up[h.id] = lvl + 1; saveMeta();
+        beep(660, 0.15, 'triangle', 0.05, 330);
+        renderHangar();
+      });
+    }
+    row.append(n, d, b);
+    box.appendChild(row);
+  }
+  $('hangarStats').textContent = 'Games played ' + META.games + '  |  Enemies destroyed ' + META.kills + '  |  Highest level ' + META.bestLevel;
+  resetArmed = false;
+  $('hangarReset').textContent = 'RESET ALL PROGRESS';
+}
+function openHangar() { initAudio(); renderHangar(); setMode('hangar'); }
 
 // ---------- spawning ----------
 function edgePoint(margin) {
@@ -367,14 +627,16 @@ function fireLance() {
     const dx = b.x - s.x, dy = b.y - s.y;
     if (dx * cx + dy * cy > 0 && Math.abs(dx * cy - dy * cx) < 6 + s.lanceW / 2) b.life = 0;
   }
-  s.vx -= cx * 60; s.vy -= cy * 60;
+  const kick = S.mission ? 90 : 60;
+  s.vx -= cx * kick; s.vy -= cy * kick; S.lv.lance++;
   shake(5);
   beep(1200, 0.35, 'sawtooth', 0.06, -1000);
 }
 
 function killFoe(f) {
   f.dead = true;
-  S.score += f.pts; S.kills++;
+  S.score += f.pts; S.kills++; META.kills++;
+  S.runScrap += Math.round(f.pts / 10) * scrapMult();
   const color = f.kind === 'rock' ? '#c9d6ea' : f.kind === 'chaser' ? '#ff5ec8' : '#ffc857';
   burst(f.x, f.y, color, f.kind === 'rock' ? 6 + f.size * 4 : 14, 160);
   beep(f.kind === 'rock' ? 160 : 260, 0.14, 'sawtooth', 0.035, -120);
@@ -407,6 +669,8 @@ function hitShip() {
 
 function gameOver() {
   burst(ship.x, ship.y, '#5ee6ff', 40, 320);
+  bankScrap();
+  $('overScrap').textContent = 'Scrap salvaged: +' + S.attemptScrap + '   (total ' + META.scrap + ')';
   const total = Math.round(S.score);
   const isBest = total > S.best;
   if (isBest) { S.best = total; saveBest(total); }
@@ -424,7 +688,7 @@ function gameOver() {
 // ---------- upgrade picker ----------
 function offerUpgrades() {
   const pool = UPS.filter(u => (ship.up[u.id] || 0) < u.max);
-  if (!pool.length) { S.nextUp = S.t + 30; S.score += 250; saveCheckpoint(); return; }
+  if (!pool.length) { S.nextUp = S.t + 30; S.score += 250; levelBonus(); saveCheckpoint(); return; }
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp; }
   offered = pool.slice(0, 3);
   const box = $('choices');
@@ -441,17 +705,25 @@ function offerUpgrades() {
     box.appendChild(b);
   });
   ptr.down = false;
+  $('flightNote').textContent = S.t >= 29 ? 'FLIGHT NOTE: ' + flightNote() : '';
   setMode('upgrade');
   beep(660, 0.18, 'triangle', 0.05, 330);
+}
+function levelBonus() {
+  if (S.t < 29) return;
+  S.runScrap += 10 * (levelAt(S.t) - 1) * scrapMult();
+  bankScrap();
 }
 function pickUpgrade(i) {
   if (S.mode !== 'upgrade' || !offered[i]) return;
   const u = offered[i], lvl = ship.up[u.id] || 0;
   u.apply(ship, lvl);
   ship.up[u.id] = lvl + 1;
+  levelBonus();
   S.nextUp = S.t + 30;
   ship.inv = Math.max(ship.inv, 1);
   offered = [];
+  S.lv = { coast: 0, lance: 0, fuel: 0 };
   saveCheckpoint();
   setMode('play');
 }
@@ -482,7 +754,8 @@ function update(dt) {
   s.thrusting = !!(keys.ArrowUp || keys.KeyW || ptr.down);
   let power = 1;
   if (s.thrusting) {
-    if (s.fuel > 0) s.fuel = Math.max(0, s.fuel - s.burn * dt); else power = 0.3;
+    if (s.fuel > 0) { const used = Math.min(s.fuel, s.burn * dt); s.fuel -= used; S.lv.fuel += used; } else power = S.mission ? 0 : 0.3;
+    if (power === 0) s.thrusting = false;
   }
   s.reserve = s.thrusting && power < 1;
   if (s.fuel < s.maxFuel * 0.2) { if (!s.lowWarned) { s.lowWarned = true; beep(220, 0.25, 'square', 0.05, 0); } }
@@ -494,9 +767,10 @@ function update(dt) {
       parts.push({ x: s.x - Math.cos(s.a) * 10, y: s.y - Math.sin(s.a) * 10, vx: Math.cos(a) * sp + s.vx * 0.3, vy: Math.sin(a) * sp + s.vy * 0.3, life, max: life, color: s.reserve ? '#6b7a90' : '#ffc857' });
     }
   }
-  const drag = Math.pow(0.38, dt);
+  const drag = Math.pow(S.mission ? 1 : 0.38, dt);
   s.vx *= drag; s.vy *= drag;
   const sp = Math.hypot(s.vx, s.vy);
+  if (!s.thrusting && sp > 60) S.lv.coast += dt;
   if (sp > s.maxV) { s.vx *= s.maxV / sp; s.vy *= s.maxV / sp; }
   s.x += s.vx * dt; s.y += s.vy * dt;
   wrap(s, 12);
@@ -504,7 +778,7 @@ function update(dt) {
 
   // guns
   s.fireT = Math.max(0, s.fireT - dt);
-  if (s.fireT <= 0 && (!S.manual || keys.Space || ptr.fire || ptr.tfire)) { s.fireT = s.fireInt * (S.manual ? 0.7 : 1); fire(); }
+  if (!S.mission && s.fireT <= 0 && (!S.manual || keys.Space || ptr.fire || ptr.tfire)) { s.fireT = s.fireInt * (S.manual ? 0.7 : 1); fire(); }
 
   // lance (manual special weapon)
   s.lanceT = Math.max(0, s.lanceT - dt);
@@ -645,8 +919,8 @@ function update(dt) {
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.98; p.vy *= 0.98; p.life -= dt; }
   parts = parts.filter(p => p.life > 0);
 
-  spawnWave(dt);
-  if (S.t >= S.nextUp) offerUpgrades();
+  if (S.mission) updateMission(dt);
+  else { spawnWave(dt); if (S.t >= S.nextUp) offerUpgrades(); }
 }
 
 // ---------- draw ----------
@@ -686,7 +960,15 @@ function draw(now) {
   }
   ctx.globalAlpha = 1;
 
-  if (depot && S.mode !== 'menu') {
+  const inPlay = S.mode === 'play' || S.mode === 'pause' || S.mode === 'upgrade' || S.mode === 'mdone';
+  if (S.mission && inPlay) {
+    for (const r of S.mission.rings) {
+      ctx.strokeStyle = r.done ? 'rgba(109,255,168,0.25)' : '#6dffa8'; ctx.lineWidth = r.done ? 1.5 : 3;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, TAU); ctx.stroke();
+      if (!r.done) { ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (reduceMotion ? 0.5 : 0.5 + 0.15 * Math.sin(now / 300)), 0, TAU); ctx.lineWidth = 1; ctx.stroke(); }
+    }
+  }
+  if (depot && (inPlay || S.mode === 'over')) {
     const d = depot, fade = Math.min(1, d.life / 3);
     ctx.globalAlpha = fade;
     ctx.strokeStyle = 'rgba(109,255,168,0.35)'; ctx.lineWidth = 1.5;
@@ -756,8 +1038,18 @@ function draw(now) {
   ctx.fillStyle = '#ffc857';
   for (const b of shots) { ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, TAU); ctx.fill(); }
 
-  if (ship && S.mode !== 'menu' && S.mode !== 'over') {
+  if (ship && inPlay) {
     const s = ship;
+    const vsp = Math.hypot(s.vx, s.vy);
+    if (vsp > 15) {
+      const ux = s.vx / vsp, uy = s.vy / vsp, L = 18 + vsp * 0.16;
+      const ex = s.x + ux * L, ey = s.y + uy * L;
+      ctx.strokeStyle = 'rgba(109,255,168,0.75)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(s.x + ux * 16, s.y + uy * 16); ctx.lineTo(ex, ey);
+      ctx.moveTo(ex, ey); ctx.lineTo(ex - ux * 7 - uy * 4, ey - uy * 7 + ux * 4);
+      ctx.moveTo(ex, ey); ctx.lineTo(ex - ux * 7 + uy * 4, ey - uy * 7 - ux * 4);
+      ctx.stroke();
+    }
     const blink = s.inv > 0 && Math.floor(now / 90) % 2 === 0;
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
     ctx.globalAlpha = blink ? 0.35 : 1;
@@ -775,19 +1067,32 @@ function draw(now) {
   }
   ctx.restore();
 
-  if (S.mode !== 'menu') drawHud();
+  if (inPlay || S.mode === 'over') drawHud();
 }
 
 function drawHud() {
   const s = ship;
   ctx.font = '600 15px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   ctx.textBaseline = 'top';
+  const speedNow = Math.round(Math.hypot(s.vx, s.vy));
+  if (S.mission) {
+    ctx.textAlign = 'right'; ctx.fillStyle = '#e6f1ff';
+    ctx.fillText('TIME ' + Math.max(0, Math.ceil(S.mission.def.time - S.mission.t)), W - 14, 12);
+    ctx.fillStyle = '#6dffa8';
+    ctx.fillText('SPEED ' + speedNow, W - 14, 32);
+    ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.textAlign = 'center';
+  } else {
   ctx.fillStyle = '#e6f1ff'; ctx.textAlign = 'left';
   ctx.fillText('SCORE ' + Math.round(S.score), 14, 12);
   ctx.fillStyle = '#8aa0bd';
   ctx.fillText('BEST ' + Math.max(S.best, Math.round(S.score)), 14, 32);
+  ctx.fillStyle = '#ffc857';
+  ctx.fillText('SCRAP ' + (META.scrap + Math.floor(S.runScrap)), 14, 52);
   ctx.textAlign = 'right'; ctx.fillStyle = '#e6f1ff';
   ctx.fillText(fmtTime(S.t), W - 14, 12);
+  ctx.fillStyle = '#6dffa8';
+  ctx.fillText('SPEED ' + speedNow, W - 14, 54);
 
   for (let i = 0; i < s.maxHull; i++) {
     const x = W - 14 - i * 18;
@@ -802,6 +1107,7 @@ function drawHud() {
   ctx.textAlign = 'center'; ctx.fillStyle = '#8aa0bd';
   ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   ctx.fillText('LEVEL ' + levelAt(S.t) + '   NEXT UPGRADE', W / 2, by + 11);
+  }
   const lw = Math.min(180, W * 0.3), lx = (W - lw) / 2, ly = H - 26;
   const lk = 1 - s.lanceT / s.lanceCd, ready = s.lanceT <= 0;
   ctx.fillStyle = '#16233a'; ctx.fillRect(lx, ly, lw, 6);
@@ -822,8 +1128,8 @@ function drawHud() {
   ctx.fillStyle = '#16233a'; ctx.fillRect(fx, fy, fw, 6);
   ctx.fillStyle = fk < 0.2 ? '#ff7b6b' : fk < 0.4 ? '#ffc857' : '#6dffa8'; ctx.fillRect(fx, fy, fw * fk, 6);
   ctx.fillStyle = flash ? '#ff7b6b' : low ? '#e6f1ff' : '#8aa0bd';
-  ctx.fillText(fk <= 0 ? 'FUEL EMPTY: RESERVE THRUST' : low ? 'FUEL LOW' : 'FUEL', fx, fy - 16);
-  if (muted) { ctx.textAlign = 'left'; ctx.fillText('SOUND OFF (M)', 14, 54); }
+  ctx.fillText(fk <= 0 ? (S.mission ? 'FUEL EMPTY' : 'FUEL EMPTY: RESERVE THRUST') : low ? 'FUEL LOW' : 'FUEL', fx, fy - 16);
+  if (muted) { ctx.textAlign = 'left'; ctx.fillText('SOUND OFF (M)', 14, 72); }
 }
 
 // ---------- loop ----------
@@ -832,7 +1138,7 @@ function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000 || 0);
   last = now;
   if (S.mode === 'play') update(dt);
-  else if (S.mode === 'over' || S.mode === 'menu') {
+  else if (S.mode === 'over' || S.mode === 'menu' || S.mode === 'hangar' || S.mode === 'school') {
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
     parts = parts.filter(p => p.life > 0);
     for (const f of foes) { f.x += f.vx * dt; f.y += f.vy * dt; if (f.kind === 'rock') f.rot += f.spin * dt; wrap(f, f.r); }
@@ -851,7 +1157,7 @@ window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyM') muted = !muted;
-  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  if (e.code === 'KeyP' || e.code === 'Escape') { if (S.mode === 'hangar' || S.mode === 'school') setMode('menu'); else if (S.mode === 'mdone') openSchool(); else togglePause(); }
   if (S.mode === 'play' && (e.code === 'KeyF' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || (e.code === 'Space' && !S.manual))) wantLance = true;
   if (S.mode === 'upgrade') {
     if (e.code === 'Digit1' || e.code === 'Numpad1') pickUpgrade(0);
@@ -883,6 +1189,23 @@ $('startBtn').addEventListener('click', start);
 $('againBtn').addEventListener('click', () => { if (checkpoint && levelAt(checkpoint.t) > 1) continueRun(); else start(); });
 $('restartBtn').addEventListener('click', start);
 $('menuBtn').addEventListener('click', () => setMode('menu'));
+$('hangarBtn').addEventListener('click', openHangar);
+$('schoolBtn').addEventListener('click', openSchool);
+$('schoolBack').addEventListener('click', () => setMode('menu'));
+$('mdoneSchool').addEventListener('click', openSchool);
+$('mdoneMain').addEventListener('click', () => { const n = S.mission ? S.mission.next : -1; if (n >= 0) startMission(n); else openSchool(); });
+$('exitBtn').addEventListener('click', () => {
+  if (S.mission) { S.mission = null; } else if (ship) { bankScrap(); }
+  foes = []; shots = []; bullets = []; cells = []; depot = null; wells = []; beams = [];
+  setMode('menu');
+});
+$('hangarBack').addEventListener('click', () => setMode('menu'));
+$('hangarReset').addEventListener('click', () => {
+  if (!resetArmed) { resetArmed = true; $('hangarReset').textContent = 'CLICK AGAIN TO ERASE SCRAP, HANGAR AND RECORDS'; return; }
+  META = blankMeta(); for (const h of HANGAR) META.up[h.id] = 0; saveMeta();
+  S.best = 0; saveBest(0);
+  renderHangar();
+});
 $('modeAuto').addEventListener('click', () => setManual(false));
 $('modeManual').addEventListener('click', () => setManual(true));
 $('resumeBtn').addEventListener('click', togglePause);
@@ -895,7 +1218,7 @@ function boot(data) {
   makeStars();
   setManual(S.manual);
   for (let i = 0; i < 6; i++) spawnFoe('rock', { x: Math.random() * W, y: Math.random() * H });
-  if (S.best) $('bestLine').textContent = 'Best score on this browser: ' + S.best;
+  updateMenuLine();
   requestAnimationFrame(frame);
 }
 const hot = window.claude && window.claude.hot;

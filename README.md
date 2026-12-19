@@ -4,6 +4,13 @@ A browser arcade game: pilot a ship with inertia through a wraparound arena of r
 
 **Play:** https://daveb08.github.io/drift-survivor/
 
+## What's in it
+
+- Arcade mode: survive waves, pick an upgrade every 30 seconds, continue from the level you reached
+- Fuel: thrust burns it; refuel at depots or from fuel cells
+- Hangar: scrap earned in play buys permanent upgrades (saved in your browser)
+- Flight School: five no-enemy missions that teach Newton's laws of motion, written for middle school and up
+
 ## Controls
 
 - Mouse: move to aim, hold the left button to thrust
